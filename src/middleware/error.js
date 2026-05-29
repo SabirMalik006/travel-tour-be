@@ -1,0 +1,44 @@
+import ErrorResponse from '../utils/errorResponse.js';
+
+const errorHandler = (err, req, res, next) => {
+  let error = { ...err, message: err.message };
+
+  // Log for debugging
+  if (process.env.NODE_ENV === 'development') {
+    console.error('❌ Error Details:', {
+      name: err.name,
+      message: err.message,
+      stack: err.stack,
+      errors: err.errors // For validation errors
+    });
+  }
+
+  // Mongoose bad ObjectId
+  if (err.name === 'CastError') {
+    error = new ErrorResponse(`Resource not found with id: ${err.value}`, 404);
+  }
+
+  // Mongoose duplicate key
+  if (err.code === 11000) {
+    const field = Object.keys(err.keyValue)[0];
+    error = new ErrorResponse(`${field} already exists`, 400);
+  }
+
+  // Mongoose validation error
+  if (err.name === 'ValidationError') {
+    const message = Object.values(err.errors).map(e => e.message).join(', ');
+    error = new ErrorResponse(message, 400);
+  }
+
+  // JWT errors
+  if (err.name === 'JsonWebTokenError')  error = new ErrorResponse('Invalid token', 401);
+  if (err.name === 'TokenExpiredError')  error = new ErrorResponse('Token expired', 401);
+
+  res.status(error.statusCode || 500).json({
+    success: false,
+    error:   error.message || 'Internal Server Error',
+    ...(process.env.NODE_ENV === 'development' && { stack: err.stack }),
+  });
+};
+
+export default errorHandler;
