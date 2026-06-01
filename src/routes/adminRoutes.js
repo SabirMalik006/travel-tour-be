@@ -3,8 +3,14 @@ import {
   getDashboardStats,
   getAllUsers, createUser, getUser, updateUser, deleteUser, getSubscribers,
   getAllDestinations, createDestination, updateDestination, deleteDestination,
-  getAllMessages, updateMessageStatus,
+  getAllMessages, updateMessageStatus, deleteMessage,
 } from '../controllers/adminController.js';
+import { 
+  getAdminCategories as getCats, 
+  createCategory as createCat, 
+  updateCategory as updateCat, 
+  deleteCategory as deleteCat 
+} from '../controllers/categoryController.js';
 import { protect, authorize } from '../middleware/auth.js';
 import { upload } from '../middleware/upload.js';
 
@@ -36,8 +42,19 @@ router.route('/destinations/:id')
   .put(upload.single('image'), updateDestination)
   .delete(deleteDestination);
 
+// Categories
+router.route('/categories')
+  .get(getCats)
+  .post(upload.single('image'), createCat);
+
+router.route('/categories/:id')
+  .put(upload.single('image'), updateCat)
+  .delete(deleteCat);
+
 // Messages
 router.get('/messages', getAllMessages);
-router.put('/messages/:id', updateMessageStatus);
+router.route('/messages/:id')
+  .put(updateMessageStatus)
+  .delete(deleteMessage);
 
 export default router;

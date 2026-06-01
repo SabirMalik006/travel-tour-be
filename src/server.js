@@ -11,6 +11,7 @@ import errorHandler from './middleware/error.js';
 
 import authRoutes    from './routes/authRoutes.js';
 import tourRoutes    from './routes/tourRoutes.js';
+import categoryRoutes from './routes/categoryRoutes.js';
 import bookingRoutes from './routes/bookingRoutes.js';
 import contactRoutes from './routes/contactRoutes.js';
 import adminRoutes   from './routes/adminRoutes.js';
@@ -61,6 +62,7 @@ app.get('/health', (req, res) => {
 // ── Routes ───────────────────────────────────────────────────────────────────
 app.use('/api/auth',     authLimiter, authRoutes);
 app.use('/api/tours',    tourRoutes);
+app.use('/api/categories', categoryRoutes);
 app.use('/api/bookings', bookingRoutes);
 app.use('/api/contact',  contactRoutes);
 app.use('/api/admin',    adminRoutes);

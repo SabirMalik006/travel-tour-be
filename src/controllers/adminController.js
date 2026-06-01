@@ -162,6 +162,15 @@ export const updateMessageStatus = asyncHandler(async (req, res, next) => {
   res.status(200).json({ success: true, data: contact });
 });
 
+// @desc   Delete message (admin)
+// @route  DELETE /api/admin/messages/:id
+export const deleteMessage = asyncHandler(async (req, res, next) => {
+  const contact = await Contact.findById(req.params.id);
+  if (!contact) return next(new ErrorResponse('Message not found', 404));
+  await contact.deleteOne();
+  res.status(200).json({ success: true, message: 'Message deleted' });
+});
+
 // @desc   Get all users (admin)
 // @route  GET /api/admin/users
 export const getAllUsers = asyncHandler(async (req, res) => {
