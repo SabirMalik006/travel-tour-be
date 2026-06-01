@@ -8,61 +8,87 @@ import { APIFeatures } from '../utils/apiFeatures.js';
 // @desc   Create booking
 // @route  POST /api/bookings
 export const createBooking = asyncHandler(async (req, res, next) => {
-  console.log('Booking Request Body:', req.body);
+  console.log('📥 Booking Request Received:', req.body);
   const { tourId, fullName, email, phone, travelDate, guests, specialRequests } = req.body;
 
-  if (!tourId || !fullName || !email || !travelDate || !guests) {
-    return next(new ErrorResponse('Please provide all required fields (Tour, Name, Email, Date, Guests)', 400));
+  // 1. Validate required fields
+  const missingFields = [];
+  if (!tourId) missingFields.push('Tour');
+  if (!fullName) missingFields.push('Full Name');
+  if (!email) missingFields.push('Email');
+  if (!travelDate) missingFields.push('Travel Date');
+  if (!guests) missingFields.push('Guests');
+
+  if (missingFields.length > 0) {
+    return next(new ErrorResponse(`Missing required fields: ${missingFields.join(', ')}`, 400));
   }
 
+  // 2. Find tour
   const tour = await Tour.findById(tourId);
-  if (!tour) return next(new ErrorResponse('Tour not found', 404));
+  if (!tour) {
+    return next(new ErrorResponse(`Tour with ID ${tourId} not found`, 404));
+  }
 
-  // Calculate total price - ensure price exists
+  // 3. Calculate total price
+  const numGuests = Number(guests);
+  if (isNaN(numGuests) || numGuests < 1) {
+    return next(new ErrorResponse('Invalid number of guests', 400));
+  }
+
   const tourPrice = tour.price || 0;
-  const totalPrice = tourPrice * guests;
+  const totalPrice = tourPrice * numGuests;
 
   if (isNaN(totalPrice)) {
-    return next(new ErrorResponse('Invalid total price calculation', 400));
+    return next(new ErrorResponse('Could not calculate total price', 400));
   }
 
-  const booking = await Booking.create({
-    tour: tourId,
-    user: req.user ? req.user.id : null, // Optional if guest booking allowed, but here we likely have protect middleware
-    fullName,
-    email,
-    phone,
-    travelDate,
-    guests,
-    totalPrice,
-    specialRequests
-  });
-
-  // Send confirmation email to user
+  // 4. Create booking
   try {
-    await sendEmail({
+    const booking = await Booking.create({
+      tour: tourId,
+      user: req.user ? req.user.id : null,
+      fullName,
+      email,
+      phone,
+      travelDate,
+      guests: numGuests,
+      totalPrice,
+      specialRequests
+    });
+
+    console.log('✅ Booking Created:', booking._id);
+
+    // 5. Send confirmation email (Async)
+    sendEmail({
       to: email,
       subject: `Booking Request Received — ${tour.title}`,
       html: `
-        <div style="font-family:sans-serif;max-width:600px;margin:auto">
+        <div style="font-family:sans-serif;max-width:600px;margin:auto;border:1px solid #eee;padding:20px;border-radius:10px">
           <h2 style="color:#C9A84C">Booking Request Received</h2>
           <p>Dear ${fullName},</p>
-          <p>Thank you for your booking request! Here are the details:</p>
-          <table style="width:100%;border-collapse:collapse">
-            <tr><td style="padding:8px;border-bottom:1px solid #eee"><strong>Tour</strong></td><td>${tour.title}</td></tr>
-            <tr><td style="padding:8px;border-bottom:1px solid #eee"><strong>Travel Date</strong></td><td>${new Date(travelDate).toDateString()}</td></tr>
-            <tr><td style="padding:8px;border-bottom:1px solid #eee"><strong>Guests</strong></td><td>${guests}</td></tr>
-            <tr><td style="padding:8px;border-bottom:1px solid #eee"><strong>Total Price</strong></td><td>$${totalPrice.toLocaleString()}</td></tr>
-          </table>
-          <p style="color:#888;margin-top:24px">Our team will contact you within 24 hours to confirm your booking and provide payment instructions.</p>
+          <p>Thank you for your booking request! We have received your details and are processing them.</p>
+          <div style="background:#f9f9f9;padding:15px;border-radius:5px;margin:20px 0">
+            <h3 style="margin-top:0">Booking Details</h3>
+            <table style="width:100%;border-collapse:collapse">
+              <tr><td style="padding:8px;border-bottom:1px solid #eee"><strong>Booking Ref</strong></td><td style="color:#C9A84C;font-weight:bold">${booking.bookingRef}</td></tr>
+              <tr><td style="padding:8px;border-bottom:1px solid #eee"><strong>Tour</strong></td><td>${tour.title}</td></tr>
+              <tr><td style="padding:8px;border-bottom:1px solid #eee"><strong>Travel Date</strong></td><td>${new Date(travelDate).toDateString()}</td></tr>
+              <tr><td style="padding:8px;border-bottom:1px solid #eee"><strong>Guests</strong></td><td>${numGuests}</td></tr>
+              <tr><td style="padding:8px;border-bottom:1px solid #eee"><strong>Total Price</strong></td><td style="color:#C9A84C;font-weight:bold">$${totalPrice.toLocaleString()}</td></tr>
+            </table>
+          </div>
+          <p style="color:#666;font-size:14px">Our team will contact you within 24 hours at <strong>${phone || email}</strong> to confirm your booking and provide payment instructions.</p>
+          <hr style="border:none;border-top:1px solid #eee;margin:20px 0" />
+          <p style="font-size:12px;color:#999;text-align:center">Bloemfontein Adventures &copy; 2026</p>
         </div>
       `,
-    });
-  } catch (err) {
-    console.log('✉️ Email notification failed (Booking)');
-  }
+    }).catch(err => console.log('✉️ Email notification failed (Booking):', err.message));
 
-  res.status(201).json({ success: true, data: booking });
+    res.status(201).json({ success: true, data: booking });
+  } catch (error) {
+    console.error('❌ Booking Creation Error:', error);
+    next(error);
+  }
 });
 
 // @desc   Get all bookings (admin)

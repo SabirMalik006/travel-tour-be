@@ -10,6 +10,10 @@ const bookingSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User'
   },
+  bookingRef: {
+    type: String,
+    unique: true
+  },
   fullName: {
     type: String,
     required: [true, 'Please provide your full name']
@@ -49,5 +53,17 @@ const bookingSchema = new mongoose.Schema({
     default: 'unpaid'
   }
 }, { timestamps: true });
+
+// Generate unique booking reference
+bookingSchema.pre('save', async function (next) {
+  if (!this.bookingRef) {
+    const date = new Date();
+    const year = date.getFullYear().toString().slice(-2);
+    const month = (date.getMonth() + 1).toString().padStart(2, '0');
+    const random = Math.floor(1000 + Math.random() * 9000);
+    this.bookingRef = `BT-${year}${month}-${random}`;
+  }
+  next();
+});
 
 export default mongoose.model('Booking', bookingSchema);
